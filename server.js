@@ -13,7 +13,7 @@ app.use(bodyParser.json());
 const TALLY_URL = 'http://192.168.29.115:9000';
 
 function generateTallyInvoiceXML(invoice) {
-    return `
+  return `
 <ENVELOPE>
     <HEADER>
         <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -45,24 +45,24 @@ function generateTallyInvoiceXML(invoice) {
 }
 
 app.post('/api/send-invoice', async (req, res) => {
-    const invoice = req.body;
+  const invoice = req.body;
 
-    try {
-        const xmlData = generateTallyInvoiceXML(invoice);
+  try {
+    const xmlData = generateTallyInvoiceXML(invoice);
 
-        const response = await axios.post(TALLY_URL, xmlData, {
-            headers: { 'Content-Type': 'application/xml' }
-        });
+    const response = await axios.post(TALLY_URL, xmlData, {
+      headers: { 'Content-Type': 'application/xml' }
+    });
 
-        res.json({ success: true, tallyResponse: response.data });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ success: false, error: error.message });
-    }
+    res.json({ success: true, tallyResponse: response.data });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, error: error.message });
+  }
 });
 
 app.get('/api/companies', async (req, res) => {
-    const xml = `
+  const xml = `
     <ENVELOPE>
 	<HEADER>
 		<VERSION>1</VERSION>
@@ -89,47 +89,47 @@ app.get('/api/companies', async (req, res) => {
 	</BODY>
 </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { 'Content-Type': 'application/xml' }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { 'Content-Type': 'application/xml' }
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        // Parse XML
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                return res.status(500).json({ error: 'Failed to parse Tally XML.' });
-            }
+    // Parse XML
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        return res.status(500).json({ error: 'Failed to parse Tally XML.' });
+      }
 
-            try {
+      try {
 
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
 
-                if (!collection || !collection.COMPANY) {
-                    return res.json({ companies: [] });
-                }
+        if (!collection || !collection.COMPANY) {
+          return res.json({ companies: [] });
+        }
 
-                const companyArray = Array.isArray(collection.COMPANY)
-                    ? collection.COMPANY
-                    : [collection.COMPANY];
+        const companyArray = Array.isArray(collection.COMPANY)
+          ? collection.COMPANY
+          : [collection.COMPANY];
 
-                const companyList = companyArray.map(l => l.$.NAME);
+        const companyList = companyArray.map(l => l.$.NAME);
 
-                res.json({ companies: companyList });
-            } catch (parseError) {
-                res.status(500).json({ error: 'Invalid company list format.' });
-            }
-        });
+        res.json({ companies: companyList });
+      } catch (parseError) {
+        res.status(500).json({ error: 'Invalid company list format.' });
+      }
+    });
 
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: 'Failed to fetch companies from Tally.' });
-    }
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to fetch companies from Tally.' });
+  }
 });
 
 app.get("/api/ledgers", async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <VERSION>1</VERSION>
@@ -164,41 +164,41 @@ app.get("/api/ledgers", async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("XML Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally response" });
-            }
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
 
-            const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-            const ledgers = collection?.LEDGER;
+      const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+      const ledgers = collection?.LEDGER;
 
-            if (!ledgers) return res.json({ ledgers: [] });
+      if (!ledgers) return res.json({ ledgers: [] });
 
-            const ledgerArray = Array.isArray(ledgers) ? ledgers : [ledgers];
+      const ledgerArray = Array.isArray(ledgers) ? ledgers : [ledgers];
 
-            const ledgerList = ledgerArray.map((l) => ({
-                name: l?.NAME || l?.$?.NAME || "",
-                parent: l?.PARENT?._ || "",
-                openingBalance: l?.OPENINGBALANCE?._ || "",
-                costCentre: l?.ISCOSTCENTRESON?._ || "",
-            }));
+      const ledgerList = ledgerArray.map((l) => ({
+        name: l?.NAME || l?.$?.NAME || "",
+        parent: l?.PARENT?._ || "",
+        openingBalance: l?.OPENINGBALANCE?._ || "",
+        costCentre: l?.ISCOSTCENTRESON?._ || "",
+      }));
 
-            res.json({ ledgers: ledgerList });
-        });
-    } catch (error) {
-        console.error("Tally Fetch Error:", error);
-        res.status(500).json({ error: "Failed to fetch ledgers from Tally" });
-    }
+      res.json({ ledgers: ledgerList });
+    });
+  } catch (error) {
+    console.error("Tally Fetch Error:", error);
+    res.status(500).json({ error: "Failed to fetch ledgers from Tally" });
+  }
 });
 
 app.get('/api/stock-items', async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
         <VERSION>1</VERSION>
@@ -233,45 +233,45 @@ app.get('/api/stock-items', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) return res.status(500).json({ error: "Failed to parse XML" });
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) return res.status(500).json({ error: "Failed to parse XML" });
 
-            const items = result?.ENVELOPE?.BODY?.DATA?.COLLECTION?.STOCKITEM;
-            if (!items) return res.json({ stockItems: [] });
+      const items = result?.ENVELOPE?.BODY?.DATA?.COLLECTION?.STOCKITEM;
+      if (!items) return res.json({ stockItems: [] });
 
-            const array = Array.isArray(items) ? items : [items];
+      const array = Array.isArray(items) ? items : [items];
 
-            const clean = (val) => (val && typeof val === "object" ? val._ || "" : val || "");
+      const clean = (val) => (val && typeof val === "object" ? val._ || "" : val || "");
 
-            const formatted = array.map((i) => ({
-                name: i.$?.NAME || clean(i.NAME),
-                parent: clean(i.PARENT),
-                baseUnits: clean(i.BASEUNITS),
-                openingBalance: clean(i.OPENINGBALANCE),
-                closingBalance: clean(i.CLOSINGBALANCE),
-                hsnCode: clean(i.HSNCODE),
-                gstApplicable: clean(i.GSTAPPLICABLE),
-                isBatchWise: clean(i.ISBATCHWISEON),
-                isPerishable: clean(i.ISPERISHABLEON),
-                masterId: clean(i.MASTERID),
-                guid: clean(i.GUID),
-            }));
+      const formatted = array.map((i) => ({
+        name: i.$?.NAME || clean(i.NAME),
+        parent: clean(i.PARENT),
+        baseUnits: clean(i.BASEUNITS),
+        openingBalance: clean(i.OPENINGBALANCE),
+        closingBalance: clean(i.CLOSINGBALANCE),
+        hsnCode: clean(i.HSNCODE),
+        gstApplicable: clean(i.GSTAPPLICABLE),
+        isBatchWise: clean(i.ISBATCHWISEON),
+        isPerishable: clean(i.ISPERISHABLEON),
+        masterId: clean(i.MASTERID),
+        guid: clean(i.GUID),
+      }));
 
-            res.json({ stockItems: formatted });
-        });
-    } catch (err) {
-        console.error("Error fetching stock items:", err);
-        res.status(500).json({ error: "Failed to fetch stock items" });
-    }
+      res.json({ stockItems: formatted });
+    });
+  } catch (err) {
+    console.error("Error fetching stock items:", err);
+    res.status(500).json({ error: "Failed to fetch stock items" });
+  }
 });
 
 app.get('/api/groups', async (req, res) => {
-    const xml = `
+  const xml = `
         <ENVELOPE>
     <HEADER>
         <VERSION>1</VERSION>
@@ -298,42 +298,42 @@ app.get('/api/groups', async (req, res) => {
     </BODY>
 </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { 'Content-Type': 'application/xml' }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { 'Content-Type': 'application/xml' }
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        // Parse XML
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                return res.status(500).json({ error: 'Failed to parse Tally XML.' });
-            }
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.GROUP) {
-                    return res.json({ groups: [] });
-                }
-                const groupArray = Array.isArray(collection.GROUP)
-                    ? collection.GROUP
-                    : [collection.GROUP];
-                const groupList = groupArray.map(l => l.$.NAME);
-                res.json({ groups: groupList });
-            } catch (parseError) {
-                res.status(500).json({ error: 'Invalid groups list format.' });
-            }
-        });
+    // Parse XML
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        return res.status(500).json({ error: 'Failed to parse Tally XML.' });
+      }
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.GROUP) {
+          return res.json({ groups: [] });
+        }
+        const groupArray = Array.isArray(collection.GROUP)
+          ? collection.GROUP
+          : [collection.GROUP];
+        const groupList = groupArray.map(l => l.$.NAME);
+        res.json({ groups: groupList });
+      } catch (parseError) {
+        res.status(500).json({ error: 'Invalid groups list format.' });
+      }
+    });
 
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: 'Failed to fetch groups from Tally.' });
-    }
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to fetch groups from Tally.' });
+  }
 });
 
 app.get('/api/currency', async (req, res) => {
 
-    const xml = `
+  const xml = `
 <ENVELOPE>
     <HEADER>
         <VERSION>1</VERSION>
@@ -356,45 +356,45 @@ app.get('/api/currency', async (req, res) => {
     </BODY>
 </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) return res.status(500).json({ error: "Failed to parse Tally XML." });
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) return res.status(500).json({ error: "Failed to parse Tally XML." });
 
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.CURRENCY)
-                    return res.json({ currency: [] });
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.CURRENCY)
+          return res.json({ currency: [] });
 
-                const currencyArray = Array.isArray(collection.CURRENCY)
-                    ? collection.CURRENCY
-                    : [collection.CURRENCY];
+        const currencyArray = Array.isArray(collection.CURRENCY)
+          ? collection.CURRENCY
+          : [collection.CURRENCY];
 
-                const currencyList = currencyArray.map(c => ({
-                    name: c.NAME?._ || c.NAME,         // Handles both formats
-                    symbol: c.SYMBOL?._ || c.SYMBOL    // If symbol exists
-                }));
+        const currencyList = currencyArray.map(c => ({
+          name: c.NAME?._ || c.NAME,         // Handles both formats
+          symbol: c.SYMBOL?._ || c.SYMBOL    // If symbol exists
+        }));
 
-                res.json({ currency: currencyList });
+        res.json({ currency: currencyList });
 
-            } catch (e) {
-                res.status(500).json({ error: "Invalid currency XML format." });
-            }
-        });
+      } catch (e) {
+        res.status(500).json({ error: "Invalid currency XML format." });
+      }
+    });
 
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Failed to fetch currency list from Tally." });
-    }
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to fetch currency list from Tally." });
+  }
 });
 
 app.get('/api/units', async (req, res) => {
-    const xml = `
+  const xml = `
     <ENVELOPE>
     <HEADER>
         <VERSION>1</VERSION>
@@ -422,36 +422,36 @@ app.get('/api/units', async (req, res) => {
     </BODY>
 </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
 
-            if (err) return res.status(500).json({ error: "Failed to parse XML" });
+      if (err) return res.status(500).json({ error: "Failed to parse XML" });
 
-            const units = result?.ENVELOPE?.BODY?.DATA?.COLLECTION?.UNIT;
+      const units = result?.ENVELOPE?.BODY?.DATA?.COLLECTION?.UNIT;
 
-            if (!units) return res.json({ units: [] });
+      if (!units) return res.json({ units: [] });
 
-            const unitArr = Array.isArray(units) ? units : [units];
+      const unitArr = Array.isArray(units) ? units : [units];
 
-            const unitList = unitArr.map(u => u.$.NAME);
+      const unitList = unitArr.map(u => u.$.NAME);
 
-            res.json({ units: unitList });
-        });
+      res.json({ units: unitList });
+    });
 
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "Failed to fetch units" });
-    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch units" });
+  }
 });
 
 app.get('/api/voucher-types', async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <VERSION>1</VERSION>
@@ -488,53 +488,53 @@ app.get('/api/voucher-types', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false, ignoreAttrs: false }, (err, result) => {
-            if (err) {
-                console.error("XML Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally XML response" });
-            }
+    xml2js.parseString(xmlResponse, { explicitArray: false, ignoreAttrs: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally XML response" });
+      }
 
-            const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-            const vouchers = collection?.VOUCHERTYPE;
-            if (!vouchers) return res.json({ voucherTypes: [] });
+      const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+      const vouchers = collection?.VOUCHERTYPE;
+      if (!vouchers) return res.json({ voucherTypes: [] });
 
-            const vArr = Array.isArray(vouchers) ? vouchers : [vouchers];
+      const vArr = Array.isArray(vouchers) ? vouchers : [vouchers];
 
-            const list = vArr.map(v => ({
-                name: v?.$?.NAME || "",
-                typeName: v?.VCHTYPE?._ || v?.VCHTYPE || "",
-                numberingMethod: v?.NUMBERINGMETHOD?._ || v?.NUMBERINGMETHOD || "",
-                isOptional: v?.ISOPTIONAL?._ || v?.ISOPTIONAL || "",
-                isInvoice: v?.ISINVOICE?._ || v?.ISINVOICE || "",
-                isDeemedPositive: v?.ISDEEMEDPOSITIVE?._ || v?.ISDEEMEDPOSITIVE || "",
-                parent: v?.PARENT?._ || v?.PARENT || "",
-                description: v?.VOUCHERTYPEDESC?._ || v?.VOUCHERTYPEDESC || "",
-                useForPOS: v?.USEFORPOS?._ || v?.USEFORPOS || "",
-                isAdjustment: v?.ISADJUSTMENTVOUCHER?._ || v?.ISADJUSTMENTVOUCHER || "",
-                isDeposit: v?.ISDEPOSITVOUCHER?._ || v?.ISDEPOSITVOUCHER || "",
-                alterId: v?.ALTERID?._ || v?.ALTERID || "",
-                masterId: v?.MASTERID?._ || v?.MASTERID || ""
-            }));
+      const list = vArr.map(v => ({
+        name: v?.$?.NAME || "",
+        typeName: v?.VCHTYPE?._ || v?.VCHTYPE || "",
+        numberingMethod: v?.NUMBERINGMETHOD?._ || v?.NUMBERINGMETHOD || "",
+        isOptional: v?.ISOPTIONAL?._ || v?.ISOPTIONAL || "",
+        isInvoice: v?.ISINVOICE?._ || v?.ISINVOICE || "",
+        isDeemedPositive: v?.ISDEEMEDPOSITIVE?._ || v?.ISDEEMEDPOSITIVE || "",
+        parent: v?.PARENT?._ || v?.PARENT || "",
+        description: v?.VOUCHERTYPEDESC?._ || v?.VOUCHERTYPEDESC || "",
+        useForPOS: v?.USEFORPOS?._ || v?.USEFORPOS || "",
+        isAdjustment: v?.ISADJUSTMENTVOUCHER?._ || v?.ISADJUSTMENTVOUCHER || "",
+        isDeposit: v?.ISDEPOSITVOUCHER?._ || v?.ISDEPOSITVOUCHER || "",
+        alterId: v?.ALTERID?._ || v?.ALTERID || "",
+        masterId: v?.MASTERID?._ || v?.MASTERID || ""
+      }));
 
-            res.json({ voucherTypes: list });
-        });
-    } catch (err) {
-        console.error("Tally Fetch Error:", err);
-        res.status(500).json({ error: "Failed to fetch voucher types from Tally" });
-    }
+      res.json({ voucherTypes: list });
+    });
+  } catch (err) {
+    console.error("Tally Fetch Error:", err);
+    res.status(500).json({ error: "Failed to fetch voucher types from Tally" });
+  }
 });
 
 app.post('/api/create-ledger', async (req, res) => {
-    const { ledgerName, parent } = req.body;
+  const { ledgerName, parent } = req.body;
 
-    const xml = `
+  const xml = `
     <ENVELOPE>
       <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
       <BODY>
@@ -552,18 +552,18 @@ app.post('/api/create-ledger', async (req, res) => {
       </BODY>
     </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
-        res.json({ message: "Ledger created", tally: response.data });
-    } catch (err) {
-        res.status(500).json({ error: "Failed to create ledger" });
-    }
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
+    res.json({ message: "Ledger created", tally: response.data });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to create ledger" });
+  }
 });
 
 app.get('/api/ledger-groups', async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <VERSION>1</VERSION>
@@ -592,48 +592,48 @@ app.get('/api/ledger-groups', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        xml2js.parseString(
-            response.data,
-            { explicitArray: false, ignoreAttrs: false },
-            (err, result) => {
-                if (err) {
-                    console.error("XML Parse Error:", err);
-                    return res.status(500).json({ error: "Failed to parse Tally response" });
-                }
+    xml2js.parseString(
+      response.data,
+      { explicitArray: false, ignoreAttrs: false },
+      (err, result) => {
+        if (err) {
+          console.error("XML Parse Error:", err);
+          return res.status(500).json({ error: "Failed to parse Tally response" });
+        }
 
-                const coll = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                const groups = coll?.GROUP;
+        const coll = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        const groups = coll?.GROUP;
 
-                if (!groups) return res.json({ groups: [] });
+        if (!groups) return res.json({ groups: [] });
 
-                const gArr = Array.isArray(groups) ? groups : [groups];
+        const gArr = Array.isArray(groups) ? groups : [groups];
 
-                const list = gArr.map((g) => ({
-                    name: g?.$?.NAME || "",
-                    parent: g?.PARENT?._ || "",
-                    isBillWise: g?.ISBILLWISEON?._ || "",
-                    isRevenue: g?.ISREVENUE?._ || "",
-                    isDeemedPositive: g?.ISDEEMEDPOSITIVE?._ || "",
-                }));
+        const list = gArr.map((g) => ({
+          name: g?.$?.NAME || "",
+          parent: g?.PARENT?._ || "",
+          isBillWise: g?.ISBILLWISEON?._ || "",
+          isRevenue: g?.ISREVENUE?._ || "",
+          isDeemedPositive: g?.ISDEEMEDPOSITIVE?._ || "",
+        }));
 
-                res.json({ groups: list });
-            }
-        );
-    } catch (err) {
-        console.error("Tally Fetch Error:", err);
-        res.status(500).json({ error: "Failed to fetch ledger groups" });
-    }
+        res.json({ groups: list });
+      }
+    );
+  } catch (err) {
+    console.error("Tally Fetch Error:", err);
+    res.status(500).json({ error: "Failed to fetch ledger groups" });
+  }
 });
 
 app.post("/api/update-ledger", async (req, res) => {
-    const { oldName, newName } = req.body;
+  const { oldName, newName } = req.body;
 
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -654,21 +654,21 @@ app.post("/api/update-ledger", async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
-        res.json({ message: "Ledger updated successfully", tallyResponse: response.data });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Failed to update ledger in Tally" });
-    }
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+    res.json({ message: "Ledger updated successfully", tallyResponse: response.data });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to update ledger in Tally" });
+  }
 });
 
 app.post('/api/create-unit', async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    const xml = `
+  const xml = `
     <ENVELOPE>
     <HEADER>
         <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -690,22 +690,22 @@ app.post('/api/create-unit', async (req, res) => {
     </BODY>
 </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        res.json({ message: "Unit created", tally: response.data });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "Failed to create unit" });
-    }
+    res.json({ message: "Unit created", tally: response.data });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to create unit" });
+  }
 });
 
 app.post('/api/create-unit', async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    const xml = `
+  const xml = `
     <ENVELOPE>
     <HEADER>
         <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -727,27 +727,27 @@ app.post('/api/create-unit', async (req, res) => {
     </BODY>
 </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        res.json({ message: "Unit created", tally: response.data });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "Failed to create unit" });
-    }
+    res.json({ message: "Unit created", tally: response.data });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to create unit" });
+  }
 });
 
 app.post('/api/create-stock-item', async (req, res) => {
-    const { name, baseUnits, openingBalance, hsnCode, gstRate } = req.body;
+  const { name, baseUnits, openingBalance, hsnCode, gstRate } = req.body;
 
-    if (!name || !baseUnits) {
-        return res.status(400).json({ error: "Name and Base Unit are required" });
-    }
+  if (!name || !baseUnits) {
+    return res.status(400).json({ error: "Name and Base Unit are required" });
+  }
 
-    // Build Tally XML
-    const xml = `
+  // Build Tally XML
+  const xml = `
   <ENVELOPE>
     <HEADER>
         <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -799,28 +799,27 @@ app.post('/api/create-stock-item', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        console.log("Tally Response:", response.data);
-        res.json({ message: "Stock item created successfully", tallyResponse: response.data });
-    } catch (err) {
-        console.error("Tally Error:", err);
-        res.status(500).json({ error: "Failed to create stock item" });
-    }
+    res.json({ message: "Stock item created successfully", tallyResponse: response.data });
+  } catch (err) {
+    console.error("Tally Error:", err);
+    res.status(500).json({ error: "Failed to create stock item" });
+  }
 });
 
 app.post("/api/delete-stock-item", async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    if (!name) {
-        return res.status(400).json({ error: "Stock item name is required" });
-    }
+  if (!name) {
+    return res.status(400).json({ error: "Stock item name is required" });
+  }
 
-    // Correct Tally XML for deleting a Stock Item
-    const xml = `
+  // Correct Tally XML for deleting a Stock Item
+  const xml = `
         <ENVELOPE>
             <HEADER>
                 <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -843,40 +842,38 @@ app.post("/api/delete-stock-item", async (req, res) => {
             </BODY>
         </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        // console.log("response", response)
+    // Parse response from Tally
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("Parse error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
+      const lineError = result?.RESPONSE?.LINEERROR;
+      const status = lineError ? "error" : "success";
+      const message = lineError || `Stock item '${name}' deleted successfully.`;
 
-        // Parse response from Tally
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("Parse error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally response" });
-            }
-            const lineError = result?.RESPONSE?.LINEERROR;
-            const status = lineError ? "error" : "success";
-            const message = lineError || `Stock item '${name}' deleted successfully.`;
-
-            res.json({ status, message });
-        });
-    } catch (error) {
-        console.error("Delete stock item failed:", error);
-        res.status(500).json({ error: "Failed to delete stock item" });
-    }
+      res.json({ status, message });
+    });
+  } catch (error) {
+    console.error("Delete stock item failed:", error);
+    res.status(500).json({ error: "Failed to delete stock item" });
+  }
 });
 
 app.post("/api/delete-ledger", async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    if (!name) {
-        return res.status(400).json({ error: "Ledger name is required" });
-    }
+  if (!name) {
+    return res.status(400).json({ error: "Ledger name is required" });
+  }
 
-    // Correct Tally XML for deleting a Ledger
-    const xml = `
+  // Correct Tally XML for deleting a Ledger
+  const xml = `
         <ENVELOPE>
             <HEADER>
                 <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -899,40 +896,38 @@ app.post("/api/delete-ledger", async (req, res) => {
             </BODY>
         </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        // console.log("response", response)
+    // Parse response from Tally
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("Parse error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
+      const lineError = result?.RESPONSE?.LINEERROR;
+      const status = lineError ? "error" : "success";
+      const message = lineError || `Ledger '${name}' deleted successfully.`;
 
-        // Parse response from Tally
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("Parse error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally response" });
-            }
-            const lineError = result?.RESPONSE?.LINEERROR;
-            const status = lineError ? "error" : "success";
-            const message = lineError || `Ledger '${name}' deleted successfully.`;
-
-            res.json({ status, message });
-        });
-    } catch (error) {
-        console.error("Delete Ledger failed:", error);
-        res.status(500).json({ error: "Failed to delete Ledger" });
-    }
+      res.json({ status, message });
+    });
+  } catch (error) {
+    console.error("Delete Ledger failed:", error);
+    res.status(500).json({ error: "Failed to delete Ledger" });
+  }
 });
 
 app.post("/api/delete-unit", async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    if (!name) {
-        return res.status(400).json({ error: "Unit name is required" });
-    }
+  if (!name) {
+    return res.status(400).json({ error: "Unit name is required" });
+  }
 
-    // Correct Tally XML for deleting a Unit
-    const xml = `
+  // Correct Tally XML for deleting a Unit
+  const xml = `
         <ENVELOPE>
             <HEADER>
                 <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -955,40 +950,38 @@ app.post("/api/delete-unit", async (req, res) => {
             </BODY>
         </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        // console.log("response", response)
+    // Parse response from Tally
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("Parse error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
+      const lineError = result?.RESPONSE?.LINEERROR;
+      const status = lineError ? "error" : "success";
+      const message = lineError || `Unit '${name}' deleted successfully.`;
 
-        // Parse response from Tally
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("Parse error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally response" });
-            }
-            const lineError = result?.RESPONSE?.LINEERROR;
-            const status = lineError ? "error" : "success";
-            const message = lineError || `Unit '${name}' deleted successfully.`;
-
-            res.json({ status, message });
-        });
-    } catch (error) {
-        console.error("Delete Unit failed:", error);
-        res.status(500).json({ error: "Failed to delete Unit" });
-    }
+      res.json({ status, message });
+    });
+  } catch (error) {
+    console.error("Delete Unit failed:", error);
+    res.status(500).json({ error: "Failed to delete Unit" });
+  }
 });
 
 app.post("/api/delete-group", async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    if (!name) {
-        return res.status(400).json({ error: "Group name is required" });
-    }
+  if (!name) {
+    return res.status(400).json({ error: "Group name is required" });
+  }
 
-    // Correct Tally XML for deleting a Unit
-    const xml = `
+  // Correct Tally XML for deleting a Unit
+  const xml = `
         <ENVELOPE>
             <HEADER>
                 <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -1011,58 +1004,56 @@ app.post("/api/delete-group", async (req, res) => {
             </BODY>
         </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        // console.log("response", response)
+    // Parse response from Tally
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("Parse error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
+      const lineError = result?.RESPONSE?.LINEERROR;
+      const status = lineError ? "error" : "success";
+      const message = lineError || `Group '${name}' deleted successfully.`;
 
-        // Parse response from Tally
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("Parse error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally response" });
-            }
-            const lineError = result?.RESPONSE?.LINEERROR;
-            const status = lineError ? "error" : "success";
-            const message = lineError || `Group '${name}' deleted successfully.`;
-
-            res.json({ status, message });
-        });
-    } catch (error) {
-        console.error("Delete Group failed:", error);
-        res.status(500).json({ error: "Failed to delete Group" });
-    }
+      res.json({ status, message });
+    });
+  } catch (error) {
+    console.error("Delete Group failed:", error);
+    res.status(500).json({ error: "Failed to delete Group" });
+  }
 });
 
 app.get("/api/test-tally", async (req, res) => {
-    try {
-        const xml = `
+  try {
+    const xml = `
       <ENVELOPE>
         <HEADER><TALLYREQUEST>EXPORT</TALLYREQUEST></HEADER>
         <BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></DESC></BODY>
       </ENVELOPE>
     `;
 
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-            timeout: 3000, // 3 sec timeout
-        });
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+      timeout: 3000, // 3 sec timeout
+    });
 
-        if (response.status === 200) {
-            res.json({ status: "connected" });
-        } else {
-            res.json({ status: "disconnected" });
-        }
-    } catch (err) {
-        console.error("Tally connection failed:", err.message);
-        res.json({ status: "disconnected" });
+    if (response.status === 200) {
+      res.json({ status: "connected" });
+    } else {
+      res.json({ status: "disconnected" });
     }
+  } catch (err) {
+    console.error("Tally connection failed:", err.message);
+    res.json({ status: "disconnected" });
+  }
 });
 
 app.get("/api/budgets", async (req, res) => {
-    const xml = `
+  const xml = `
     <ENVELOPE>
       <HEADER>
         <VERSION>1</VERSION>
@@ -1091,50 +1082,50 @@ app.get("/api/budgets", async (req, res) => {
     </ENVELOPE>
   `;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        // Parse XML to JSON
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                return res.status(500).json({ error: "Failed to parse Tally XML." });
-            }
+    // Parse XML to JSON
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        return res.status(500).json({ error: "Failed to parse Tally XML." });
+      }
 
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.BUDGET) {
-                    return res.json({ budgets: [] });
-                }
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.BUDGET) {
+          return res.json({ budgets: [] });
+        }
 
-                const budgetArray = Array.isArray(collection.BUDGET)
-                    ? collection.BUDGET
-                    : [collection.BUDGET];
+        const budgetArray = Array.isArray(collection.BUDGET)
+          ? collection.BUDGET
+          : [collection.BUDGET];
 
-                const budgets = budgetArray.map((b) => ({
-                    name: b.$?.NAME || "",
-                    parent: b.PARENT?._ || "",
-                    startDate: b.STARTDATE?._ || "",
-                    endDate: b.ENDDATE?._ || "",
-                }));
+        const budgets = budgetArray.map((b) => ({
+          name: b.$?.NAME || "",
+          parent: b.PARENT?._ || "",
+          startDate: b.STARTDATE?._ || "",
+          endDate: b.ENDDATE?._ || "",
+        }));
 
-                res.json({ budgets });
-            } catch (parseError) {
-                console.error(parseError);
-                res.status(500).json({ error: "Invalid Budgets format." });
-            }
-        });
-    } catch (error) {
-        console.error("Tally request failed:", error.message);
-        res.status(500).json({ error: "Failed to fetch budgets from Tally." });
-    }
+        res.json({ budgets });
+      } catch (parseError) {
+        console.error(parseError);
+        res.status(500).json({ error: "Invalid Budgets format." });
+      }
+    });
+  } catch (error) {
+    console.error("Tally request failed:", error.message);
+    res.status(500).json({ error: "Failed to fetch budgets from Tally." });
+  }
 });
 
 app.get("/api/scenarios", async (req, res) => {
-    const xml = `
+  const xml = `
     <ENVELOPE>
       <HEADER>
         <VERSION>1</VERSION>
@@ -1163,49 +1154,49 @@ app.get("/api/scenarios", async (req, res) => {
     </ENVELOPE>
   `;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                return res.status(500).json({ error: "Failed to parse Tally XML." });
-            }
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        return res.status(500).json({ error: "Failed to parse Tally XML." });
+      }
 
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.SCENARIO) {
-                    return res.json({ scenarios: [] });
-                }
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.SCENARIO) {
+          return res.json({ scenarios: [] });
+        }
 
-                const scenarioArray = Array.isArray(collection.SCENARIO)
-                    ? collection.SCENARIO
-                    : [collection.SCENARIO];
+        const scenarioArray = Array.isArray(collection.SCENARIO)
+          ? collection.SCENARIO
+          : [collection.SCENARIO];
 
-                const scenarios = scenarioArray.map((s) => ({
-                    name: s.$?.NAME || "",
-                    parent: s.PARENT || "",
-                    useForExport: s.USEFOREXPORT || "",
-                    ignoreClosingBalances: s.IGNORECLOSINGBALANCES || "",
-                }));
+        const scenarios = scenarioArray.map((s) => ({
+          name: s.$?.NAME || "",
+          parent: s.PARENT || "",
+          useForExport: s.USEFOREXPORT || "",
+          ignoreClosingBalances: s.IGNORECLOSINGBALANCES || "",
+        }));
 
-                res.json({ scenarios });
-            } catch (parseError) {
-                console.error(parseError);
-                res.status(500).json({ error: "Invalid Scenarios format." });
-            }
-        });
-    } catch (error) {
-        console.error("Tally request failed:", error.message);
-        res.status(500).json({ error: "Failed to fetch scenarios from Tally." });
-    }
+        res.json({ scenarios });
+      } catch (parseError) {
+        console.error(parseError);
+        res.status(500).json({ error: "Invalid Scenarios format." });
+      }
+    });
+  } catch (error) {
+    console.error("Tally request failed:", error.message);
+    res.status(500).json({ error: "Failed to fetch scenarios from Tally." });
+  }
 });
 
 app.get("/api/stock-groups", async (req, res) => {
-    const xml = `
+  const xml = `
     <ENVELOPE>
       <HEADER>
         <VERSION>1</VERSION>
@@ -1238,54 +1229,54 @@ app.get("/api/stock-groups", async (req, res) => {
     </ENVELOPE>
   `;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("XML Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally XML response" });
-            }
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally XML response" });
+      }
 
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.STOCKGROUP) {
-                    return res.json({ stockGroups: [] });
-                }
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.STOCKGROUP) {
+          return res.json({ stockGroups: [] });
+        }
 
-                const stockGroupArray = Array.isArray(collection.STOCKGROUP)
-                    ? collection.STOCKGROUP
-                    : [collection.STOCKGROUP];
+        const stockGroupArray = Array.isArray(collection.STOCKGROUP)
+          ? collection.STOCKGROUP
+          : [collection.STOCKGROUP];
 
-                const stockGroups = stockGroupArray.map((g) => ({
-                    name: g.$?.NAME || "",
-                    parent: g.PARENT?._ || "",
-                    isAddable: g.ISADDABLE?._ || "",
-                    isSubGroup: g.ISSUBGROUP?._ || "",
-                    isBillWiseOn: g.ISBILLWISEON?._ || "",
-                    isRevenue: g.ISREVENUE?._ || "",
-                    isGSTApplicable: g.ISGSTAPPLICABLE?._ || "",
-                    isCostCentreOn: g.ISCOSTCENTREON?._ || "",
-                }));
+        const stockGroups = stockGroupArray.map((g) => ({
+          name: g.$?.NAME || "",
+          parent: g.PARENT?._ || "",
+          isAddable: g.ISADDABLE?._ || "",
+          isSubGroup: g.ISSUBGROUP?._ || "",
+          isBillWiseOn: g.ISBILLWISEON?._ || "",
+          isRevenue: g.ISREVENUE?._ || "",
+          isGSTApplicable: g.ISGSTAPPLICABLE?._ || "",
+          isCostCentreOn: g.ISCOSTCENTREON?._ || "",
+        }));
 
-                res.json({ stockGroups });
-            } catch (parseError) {
-                console.error(parseError);
-                res.status(500).json({ error: "Invalid stock group format from Tally." });
-            }
-        });
-    } catch (error) {
-        console.error("Tally Fetch Error:", error.message);
-        res.status(500).json({ error: "Failed to fetch stock groups from Tally." });
-    }
+        res.json({ stockGroups });
+      } catch (parseError) {
+        console.error(parseError);
+        res.status(500).json({ error: "Invalid stock group format from Tally." });
+      }
+    });
+  } catch (error) {
+    console.error("Tally Fetch Error:", error.message);
+    res.status(500).json({ error: "Failed to fetch stock groups from Tally." });
+  }
 });
 
 app.get("/api/stock-categories", async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <VERSION>1</VERSION>
@@ -1315,53 +1306,51 @@ app.get("/api/stock-categories", async (req, res) => {
   </ENVELOPE>
   `;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("XML Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally XML response" });
-            }
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally XML response" });
+      }
 
-            console.log(xmlResponse)
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.STOCKCATEGORY) {
+          return res.json({ stockCategories: [] });
+        }
 
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.STOCKCATEGORY) {
-                    return res.json({ stockCategories: [] });
-                }
+        const stockCategoryArray = Array.isArray(collection.STOCKCATEGORY)
+          ? collection.STOCKCATEGORY
+          : [collection.STOCKCATEGORY];
 
-                const stockCategoryArray = Array.isArray(collection.STOCKCATEGORY)
-                    ? collection.STOCKCATEGORY
-                    : [collection.STOCKCATEGORY];
+        const stockCategories = stockCategoryArray.map((cat) => ({
+          name: cat.$?.NAME || "",
+          parent: cat.PARENT?._ || "",
+          isAddable: cat.ISADDABLE?._ || "",
+          isSubCategory: cat.ISSUBCATEGORY?._ || "",
+          isRevenue: cat.ISREVENUE?._ || "",
+        }));
 
-                const stockCategories = stockCategoryArray.map((cat) => ({
-                    name: cat.$?.NAME || "",
-                    parent: cat.PARENT?._ || "",
-                    isAddable: cat.ISADDABLE?._ || "",
-                    isSubCategory: cat.ISSUBCATEGORY?._ || "",
-                    isRevenue: cat.ISREVENUE?._ || "",
-                }));
-
-                res.json({ stockCategories });
-            } catch (parseError) {
-                console.error("Parse Error:", parseError);
-                res.status(500).json({ error: "Invalid stock category format from Tally." });
-            }
-        });
-    } catch (error) {
-        console.error("Tally Fetch Error:", error.message);
-        res.status(500).json({ error: "Failed to fetch stock categories from Tally." });
-    }
+        res.json({ stockCategories });
+      } catch (parseError) {
+        console.error("Parse Error:", parseError);
+        res.status(500).json({ error: "Invalid stock category format from Tally." });
+      }
+    });
+  } catch (error) {
+    console.error("Tally Fetch Error:", error.message);
+    res.status(500).json({ error: "Failed to fetch stock categories from Tally." });
+  }
 });
 
 app.get("/api/godowns", async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <VERSION>1</VERSION>
@@ -1394,61 +1383,61 @@ app.get("/api/godowns", async (req, res) => {
   </ENVELOPE>
   `;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("XML Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally XML response" });
-            }
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally XML response" });
+      }
 
-            try {
-                const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-                if (!collection || !collection.GODOWN) {
-                    return res.json({ godowns: [] });
-                }
+      try {
+        const collection = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+        if (!collection || !collection.GODOWN) {
+          return res.json({ godowns: [] });
+        }
 
-                const godownArray = Array.isArray(collection.GODOWN)
-                    ? collection.GODOWN
-                    : [collection.GODOWN];
+        const godownArray = Array.isArray(collection.GODOWN)
+          ? collection.GODOWN
+          : [collection.GODOWN];
 
-                const godowns = godownArray.map((g) => ({
-                    name: g?.$?.NAME || "",
-                    parent: g?.PARENT?._ || "",
-                    isSubGodown: g?.ISSUBGODOWN?._ || "",
-                    isBatchWise: g?.ISBATCHWISEON?._ || "",
-                    isCostCentreOn: g?.ISCOSTCENTREON?._ || "",
-                    guid: g?.GUID?._ || "",
-                    alterId: g?.ALTERID?._ || "",
-                    masterId: g?.MASTERID?._ || "",
-                }));
+        const godowns = godownArray.map((g) => ({
+          name: g?.$?.NAME || "",
+          parent: g?.PARENT?._ || "",
+          isSubGodown: g?.ISSUBGODOWN?._ || "",
+          isBatchWise: g?.ISBATCHWISEON?._ || "",
+          isCostCentreOn: g?.ISCOSTCENTREON?._ || "",
+          guid: g?.GUID?._ || "",
+          alterId: g?.ALTERID?._ || "",
+          masterId: g?.MASTERID?._ || "",
+        }));
 
-                res.json({ godowns });
-            } catch (parseError) {
-                console.error("Parse Error:", parseError);
-                res.status(500).json({ error: "Invalid godown format from Tally." });
-            }
-        });
-    } catch (error) {
-        console.error("Tally Fetch Error:", error.message);
-        res.status(500).json({ error: "Failed to fetch godowns from Tally." });
-    }
+        res.json({ godowns });
+      } catch (parseError) {
+        console.error("Parse Error:", parseError);
+        res.status(500).json({ error: "Invalid godown format from Tally." });
+      }
+    });
+  } catch (error) {
+    console.error("Tally Fetch Error:", error.message);
+    res.status(500).json({ error: "Failed to fetch godowns from Tally." });
+  }
 });
 
 app.post("/api/create-godown", async (req, res) => {
-    const { godownName, parentName } = req.body;
+  const { godownName, parentName } = req.body;
 
-    if (!godownName) {
-        return res.status(400).json({ error: "Godown name is required." });
-    }
+  if (!godownName) {
+    return res.status(400).json({ error: "Godown name is required." });
+  }
 
-    // 🧾 XML to send to Tally
-    const xml = `
+  // 🧾 XML to send to Tally
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -1473,38 +1462,38 @@ app.post("/api/create-godown", async (req, res) => {
   </ENVELOPE>
   `;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
 
-        const data = response.data;
+    const data = response.data;
 
-        // 🧠 Handle Tally Response
-        if (data.includes("<CREATED>1</CREATED>")) {
-            return res.json({ success: true, message: "Godown created successfully!" });
-        } else if (data.includes("<ALTERED>1</ALTERED>")) {
-            return res.json({ success: true, message: "Godown already exists and was updated." });
-        } else if (data.includes("<ERRORS>1</ERRORS>")) {
-            return res.status(400).json({ success: false, message: "Error in creating Godown. Please check Tally logs." });
-        }
-
-        res.json({ success: true, message: "Request sent to Tally.", raw: data });
-    } catch (error) {
-        console.error("Tally Error:", error.message);
-        res.status(500).json({ success: false, message: "Failed to connect to Tally." });
+    // 🧠 Handle Tally Response
+    if (data.includes("<CREATED>1</CREATED>")) {
+      return res.json({ success: true, message: "Godown created successfully!" });
+    } else if (data.includes("<ALTERED>1</ALTERED>")) {
+      return res.json({ success: true, message: "Godown already exists and was updated." });
+    } else if (data.includes("<ERRORS>1</ERRORS>")) {
+      return res.status(400).json({ success: false, message: "Error in creating Godown. Please check Tally logs." });
     }
+
+    res.json({ success: true, message: "Request sent to Tally.", raw: data });
+  } catch (error) {
+    console.error("Tally Error:", error.message);
+    res.status(500).json({ success: false, message: "Failed to connect to Tally." });
+  }
 });
 
 app.post('/api/delete-godown', async (req, res) => {
-    const { name } = req.body;
+  const { name } = req.body;
 
-    if (!name) {
-        return res.status(400).json({ error: 'Godown name is required' });
-    }
+  if (!name) {
+    return res.status(400).json({ error: 'Godown name is required' });
+  }
 
-    // 🧾 XML Request to delete Godown
-    const xml = `
+  // 🧾 XML Request to delete Godown
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -1525,29 +1514,29 @@ app.post('/api/delete-godown', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { 'Content-Type': 'application/xml' },
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { 'Content-Type': 'application/xml' },
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        // Optional: Parse tally response
-        if (xmlResponse.includes('<DELETED>1</DELETED>')) {
-            res.json({ success: true, message: `Godown "${name}" deleted successfully!` });
-        } else if (xmlResponse.includes('<ERRORS>1</ERRORS>')) {
-            res.status(400).json({ error: 'Failed to delete godown in Tally' });
-        } else {
-            res.json({ message: 'No changes made in Tally', rawResponse: xmlResponse });
-        }
-    } catch (error) {
-        console.error('Tally Delete Error:', error);
-        res.status(500).json({ error: 'Failed to delete godown from Tally' });
+    // Optional: Parse tally response
+    if (xmlResponse.includes('<DELETED>1</DELETED>')) {
+      res.json({ success: true, message: `Godown "${name}" deleted successfully!` });
+    } else if (xmlResponse.includes('<ERRORS>1</ERRORS>')) {
+      res.status(400).json({ error: 'Failed to delete godown in Tally' });
+    } else {
+      res.json({ message: 'No changes made in Tally', rawResponse: xmlResponse });
     }
+  } catch (error) {
+    console.error('Tally Delete Error:', error);
+    res.status(500).json({ error: 'Failed to delete godown from Tally' });
+  }
 });
 
 app.get('/api/employee-categories', async (req, res) => {
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <VERSION>1</VERSION>
@@ -1575,51 +1564,49 @@ app.get('/api/employee-categories', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { 'Content-Type': 'application/xml' }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { 'Content-Type': 'application/xml' }
+    });
 
-        const xmlResponse = response.data;
+    const xmlResponse = response.data;
 
-        console.log("xmlResponse", xmlResponse)
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse XML response" });
+      }
 
-        xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("XML Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse XML response" });
-            }
+      const coll = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
+      const categories = coll?.COSTCATEGORY;
 
-            const coll = result?.ENVELOPE?.BODY?.DATA?.COLLECTION;
-            const categories = coll?.COSTCATEGORY;
+      if (!categories) return res.json({ employeeCategories: [] });
 
-            if (!categories) return res.json({ employeeCategories: [] });
+      const catArray = Array.isArray(categories) ? categories : [categories];
 
-            const catArray = Array.isArray(categories) ? categories : [categories];
+      const list = catArray.map(c => ({
+        name: c?.$.NAME || "",
+        parent: c?.PARENT || "",
+        isDefault: c?.ISDEFAULTOBJECT || "",
+        guid: c?.GUID || ""
+      }));
 
-            const list = catArray.map(c => ({
-                name: c?.$.NAME || "",
-                parent: c?.PARENT || "",
-                isDefault: c?.ISDEFAULTOBJECT || "",
-                guid: c?.GUID || ""
-            }));
-
-            res.json({ employeeCategories: list });
-        });
-    } catch (err) {
-        console.error("Tally Fetch Error:", err);
-        res.status(500).json({ error: "Failed to fetch employee categories from Tally" });
-    }
+      res.json({ employeeCategories: list });
+    });
+  } catch (err) {
+    console.error("Tally Fetch Error:", err);
+    res.status(500).json({ error: "Failed to fetch employee categories from Tally" });
+  }
 });
 
 app.post('/api/create-employee-category', async (req, res) => {
-    const { name, parent } = req.body;
+  const { name, parent } = req.body;
 
-    if (!name) {
-        return res.status(400).json({ error: "Employee Category name is required" });
-    }
+  if (!name) {
+    return res.status(400).json({ error: "Employee Category name is required" });
+  }
 
-    const xml = `
+  const xml = `
   <ENVELOPE>
     <HEADER>
       <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -1641,39 +1628,39 @@ app.post('/api/create-employee-category', async (req, res) => {
     </BODY>
   </ENVELOPE>`;
 
-    try {
-        const response = await axios.post(TALLY_URL, xml, {
-            headers: { "Content-Type": "application/xml" }
-        });
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" }
+    });
 
-        xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
-            if (err) {
-                console.error("Parse Error:", err);
-                return res.status(500).json({ error: "Failed to parse Tally response" });
-            }
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
 
-            const tallyResponse = result?.RESPONSE;
-            const created = tallyResponse?.CREATED || "0";
-            const altered = tallyResponse?.ALTERED || "0";
-            const errorCount = tallyResponse?.ERRORS || "1";
+      const tallyResponse = result?.RESPONSE;
+      const created = tallyResponse?.CREATED || "0";
+      const altered = tallyResponse?.ALTERED || "0";
+      const errorCount = tallyResponse?.ERRORS || "1";
 
-            if (errorCount !== "0") {
-                return res.status(400).json({ status: "error", message: "Failed to create Employee Category" });
-            }
+      if (errorCount !== "0") {
+        return res.status(400).json({ status: "error", message: "Failed to create Employee Category" });
+      }
 
-            const message =
-                created === "1"
-                    ? "Employee Category created successfully!"
-                    : altered === "1"
-                        ? "Employee Category updated successfully!"
-                        : "No changes made in Tally.";
+      const message =
+        created === "1"
+          ? "Employee Category created successfully!"
+          : altered === "1"
+            ? "Employee Category updated successfully!"
+            : "No changes made in Tally.";
 
-            res.json({ status: "success", message });
-        });
-    } catch (err) {
-        console.error("Tally Create Error:", err);
-        res.status(500).json({ error: "Failed to connect or create Employee Category in Tally" });
-    }
+      res.json({ status: "success", message });
+    });
+  } catch (err) {
+    console.error("Tally Create Error:", err);
+    res.status(500).json({ error: "Failed to connect or create Employee Category in Tally" });
+  }
 });
 
 app.post("/api/delete-employee-category", async (req, res) => {
@@ -1770,8 +1757,6 @@ app.get("/api/employee-groups", async (req, res) => {
 
     const xmlResponse = response.data;
 
-    console.log(xmlResponse)
-
     xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
       if (err) {
         console.error("XML Parse Error:", err);
@@ -1837,8 +1822,6 @@ app.get("/api/employees", async (req, res) => {
     });
 
     const xmlResponse = response.data;
-
-    console.log("xmlResponse", xmlResponse)
 
     xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
       if (err) {
@@ -1942,5 +1925,53 @@ app.post("/api/delete-employee", async (req, res) => {
   }
 });
 
+app.post("/api/create-group", async (req, res) => {
+  const { name, parent } = req.body;
 
-app.listen(5000, () => console.log('Server running on port 5000'));
+  if (!name) {
+    return res.status(400).json({ error: "Group name is required" });
+  }
+
+  const xml = `
+  <ENVELOPE>
+    <HEADER>
+      <TALLYREQUEST>Import Data</TALLYREQUEST>
+    </HEADER>
+    <BODY>
+      <IMPORTDATA>
+        <REQUESTDESC>
+          <REPORTNAME>All Masters</REPORTNAME>
+        </REQUESTDESC>
+        <REQUESTDATA>
+          <TALLYMESSAGE xmlns:UDF="TallyUDF">
+            <GROUP NAME="${name}" RESERVEDNAME="">
+              <NAME.LIST>
+                <NAME>${name}</NAME>
+              </NAME.LIST>
+            </GROUP>
+          </TALLYMESSAGE>
+        </REQUESTDATA>
+      </IMPORTDATA>
+    </BODY>
+  </ENVELOPE>`;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    // Check Tally response for success or error
+    if (response.data.includes("<LINEERROR>")) {
+      const errorMatch = response.data.match(/<LINEERROR>(.*?)<\/LINEERROR>/);
+      const errorMsg = errorMatch ? errorMatch[1] : "Unknown error from Tally";
+      return res.status(400).json({ status: "error", message: errorMsg });
+    }
+
+    res.json({ status: "success", message: "Group created successfully!" });
+  } catch (error) {
+    console.error("Create group failed:", error.message);
+    res.status(500).json({ error: "Failed to create group" });
+  }
+});
+
+app.listen(5000, () => console.log('...Server running on port ::5000🚀'));

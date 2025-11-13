@@ -9,8 +9,8 @@ app.use(cors());
 app.use(bodyParser.json());
 
 // Tally endpoint
-// const TALLY_URL = 'http://localhost:9000';
-const TALLY_URL = 'http://192.168.29.115:9000';
+const TALLY_URL = 'http://localhost:9000';
+// const TALLY_URL = 'http://192.168.29.115:9000';
 
 function generateTallyInvoiceXML(invoice) {
   return `
@@ -213,19 +213,9 @@ app.get('/api/stock-items', async (req, res) => {
             </STATICVARIABLES>
             <TDL>
                 <TDLMESSAGE>
-                    <COLLECTION NAME="All Stock Items Detailed" ISMODIFY="No" ISFIXED="No" ISINITIALIZE="Yes">
+                    <COLLECTION NAME="All Stock Items Detailed">
                         <TYPE>StockItem</TYPE>
-                        <NATIVEMETHOD>NAME</NATIVEMETHOD>
-                        <NATIVEMETHOD>PARENT</NATIVEMETHOD>
-                        <NATIVEMETHOD>BASEUNITS</NATIVEMETHOD>
-                        <NATIVEMETHOD>OPENINGBALANCE</NATIVEMETHOD>
-                        <NATIVEMETHOD>CLOSINGBALANCE</NATIVEMETHOD>
-                        <NATIVEMETHOD>HSNCODE</NATIVEMETHOD>
-                        <NATIVEMETHOD>GSTAPPLICABLE</NATIVEMETHOD>
-                        <NATIVEMETHOD>ISBATCHWISEON</NATIVEMETHOD>
-                        <NATIVEMETHOD>ISPERISHABLEON</NATIVEMETHOD>
-                        <NATIVEMETHOD>GUID</NATIVEMETHOD>
-                        <NATIVEMETHOD>MASTERID</NATIVEMETHOD>
+                        <FETCH>*</FETCH>
                     </COLLECTION>
                 </TDLMESSAGE>
             </TDL>
@@ -238,6 +228,8 @@ app.get('/api/stock-items', async (req, res) => {
       headers: { "Content-Type": "application/xml" },
     });
 
+    console.log(response.data)
+
     xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
       if (err) return res.status(500).json({ error: "Failed to parse XML" });
 
@@ -245,7 +237,6 @@ app.get('/api/stock-items', async (req, res) => {
       if (!items) return res.json({ stockItems: [] });
 
       const array = Array.isArray(items) ? items : [items];
-
       const clean = (val) => (val && typeof val === "object" ? val._ || "" : val || "");
 
       const formatted = array.map((i) => ({
@@ -253,13 +244,15 @@ app.get('/api/stock-items', async (req, res) => {
         parent: clean(i.PARENT),
         baseUnits: clean(i.BASEUNITS),
         openingBalance: clean(i.OPENINGBALANCE),
+        openingRate: clean(i.OPENINGRATE),
         closingBalance: clean(i.CLOSINGBALANCE),
-        hsnCode: clean(i.HSNCODE),
-        gstApplicable: clean(i.GSTAPPLICABLE),
-        isBatchWise: clean(i.ISBATCHWISEON),
-        isPerishable: clean(i.ISPERISHABLEON),
-        masterId: clean(i.MASTERID),
-        guid: clean(i.GUID),
+        openingValue: clean(i.OPENINGVALUE),
+
+        // 🆕 Added Rate Fields
+        rate: clean(i.RATE),
+        standardPrice: clean(i.STANDARDPRICE),
+        standardSellingPrice: clean(i.STANDARDSELLINGPRICE),
+        lastPurchaseRate: clean(i.LASTPURCHASERATE),
       }));
 
       res.json({ stockItems: formatted });
@@ -763,7 +756,7 @@ app.post('/api/create-stock-item', async (req, res) => {
                         <NAME>${name}</NAME>
                         <BASEUNITS>${baseUnits}</BASEUNITS>
                         <OPENINGBALANCE>${openingBalance || 0}</OPENINGBALANCE>
-                        <GSTAPPLICABLE>✔ Applicable</GSTAPPLICABLE>
+                        <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
                         <GSTDETAILS.LIST>
                             <APPLICABLEFROM>${new Date().toISOString().slice(0, 10).replace(/-/g, '')}</APPLICABLEFROM>
                             <CALCULATIONTYPE>On Value</CALCULATIONTYPE>
@@ -1272,6 +1265,59 @@ app.get("/api/stock-groups", async (req, res) => {
   } catch (error) {
     console.error("Tally Fetch Error:", error.message);
     res.status(500).json({ error: "Failed to fetch stock groups from Tally." });
+  }
+});
+
+app.post("/api/create-stock-group", async (req, res) => {
+  const { name } = req.body;
+
+  // 🧠 Build XML for Creating Stock Group in Tally
+  const xml = `
+  <ENVELOPE>
+    <HEADER>
+      <TALLYREQUEST>Import Data</TALLYREQUEST>
+    </HEADER>
+    <BODY>
+      <IMPORTDATA>
+        <REQUESTDESC>
+          <REPORTNAME>All Masters</REPORTNAME>
+          <STATICVARIABLES>
+            <SVCURRENTCOMPANY>##YourCompanyName##</SVCURRENTCOMPANY>
+          </STATICVARIABLES>
+        </REQUESTDESC>
+        <REQUESTDATA>
+          <TALLYMESSAGE xmlns:UDF="TallyUDF">
+            <STOCKGROUP ACTION="Create">
+              <NAME>${name}</NAME>
+            </STOCKGROUP>
+          </TALLYMESSAGE>
+        </REQUESTDATA>
+      </IMPORTDATA>
+    </BODY>
+  </ENVELOPE>`;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    // Log raw Tally response
+    console.log("Tally Response:", response.data);
+
+    // Simple check — Tally usually sends <LINEERROR> or <CREATED>
+    if (response.data.includes("<LINEERROR>")) {
+      const match = response.data.match(/<LINEERROR>(.*?)<\/LINEERROR>/);
+      return res.status(400).json({ success: false, message: match ? match[1] : "Tally Error" });
+    }
+
+    if (response.data.includes("<CREATED>1</CREATED>")) {
+      return res.json({ success: true, message: "Stock Group created successfully" });
+    }
+
+    res.status(200).json({ success: true, message: "Request sent to Tally", response: response.data });
+  } catch (error) {
+    console.error("Tally Create Error:", error.message);
+    res.status(500).json({ success: false, message: "Failed to create stock group", error: error.message });
   }
 });
 
@@ -1971,6 +2017,414 @@ app.post("/api/create-group", async (req, res) => {
   } catch (error) {
     console.error("Create group failed:", error.message);
     res.status(500).json({ error: "Failed to create group" });
+  }
+});
+
+app.get("/api/trial-balance", async (req, res) => {
+  const xml = `
+  <ENVELOPE>
+    <HEADER>
+      <VERSION>1</VERSION>
+      <TALLYREQUEST>Export</TALLYREQUEST>
+      <TYPE>Data</TYPE>
+      <ID>Trial Balance</ID>
+    </HEADER>
+    <BODY>
+      <DESC>
+        <STATICVARIABLES>
+          <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>
+        </STATICVARIABLES>
+      </DESC>
+    </BODY>
+  </ENVELOPE>`;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    const xmlData = response.data;
+
+    xml2js.parseString(xmlData, { explicitArray: false }, (err, result) => {
+      if (err) return res.status(500).json({ error: "XML parsing failed" });
+
+      const envelope = result?.ENVELOPE;
+      if (!envelope) return res.json({ trialBalance: [] });
+
+      // Extract all nodes
+      const names = Array.isArray(envelope.DSPACCNAME)
+        ? envelope.DSPACCNAME
+        : [envelope.DSPACCNAME];
+
+      const infos = Array.isArray(envelope.DSPACCINFO)
+        ? envelope.DSPACCINFO
+        : [envelope.DSPACCINFO];
+
+      // Pair each name with its info (Tally always returns them in order)
+      const trialBalance = names.map((n, i) => {
+        const name = n?.DSPDISPNAME || "";
+        const debit =
+          infos[i]?.DSPCLDRAMT?.DSPCLDRAMTA || "0";
+        const credit =
+          infos[i]?.DSPCLCRAMT?.DSPCLCRAMTA || "0";
+
+        return {
+          ledgerName: name,
+          debitAmount: debit,
+          creditAmount: credit,
+        };
+      });
+
+      res.json({ trialBalance });
+    });
+  } catch (error) {
+    console.error("Error fetching trial balance:", error.message);
+    res.status(500).json({ error: "Failed to fetch trial balance from Tally." });
+  }
+});
+
+app.get("/api/day-book", async (req, res) => {
+  const { from, to } = req.query;
+
+  const formatDate = (d) => d?.replace(/-/g, "") || "";
+
+  const xml = `
+  <ENVELOPE>
+    <HEADER>
+      <VERSION>1</VERSION>
+      <TALLYREQUEST>Export</TALLYREQUEST>
+      <TYPE>Data</TYPE>
+      <ID>Day Book</ID>
+    </HEADER>
+    <BODY>
+      <DESC>
+        <STATICVARIABLES>
+          <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>
+          ${from ? `<SVFROMDATE>${formatDate(from)}</SVFROMDATE>` : ""}
+          ${to ? `<SVTODATE>${formatDate(to)}</SVTODATE>` : ""}
+        </STATICVARIABLES>
+      </DESC>
+    </BODY>
+  </ENVELOPE>`;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    const xmlData = response.data;
+
+    xml2js.parseString(xmlData, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("XML Parse Error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally XML response" });
+      }
+
+      const vouchers = result?.ENVELOPE?.BODY?.DATA?.TALLYMESSAGE;
+
+      if (!vouchers) {
+        return res.json({ dayBook: [] });
+      }
+
+      const array = Array.isArray(vouchers) ? vouchers : [vouchers];
+
+      const clean = (v) => (v && typeof v === "object" ? v._ || "" : v || "");
+
+      const dayBook = array
+        .map((v, index) => {
+          const voucher = v?.VOUCHER || {};
+          const clean = (val) =>
+            val && typeof val === "object" ? val._ || "" : val || "";
+
+          // 🛑 Skip entries without valid DATE
+          if (!clean(voucher.DATE)) return null;
+
+          // 🧮 Handle multiple ledger entries (array or single)
+          let amount = 0;
+          const ledgerEntries = voucher["LEDGERENTRIES.LIST"];
+          if (ledgerEntries) {
+            const entries = Array.isArray(ledgerEntries)
+              ? ledgerEntries
+              : [ledgerEntries];
+
+            // Sum up all absolute amounts
+            amount = entries.reduce((sum, entry) => {
+              const val = parseFloat(clean(entry.AMOUNT)) || 0;
+              return sum + Math.abs(val);
+            }, 0);
+          }
+
+          return {
+            date: clean(voucher.DATE),
+            voucherType: clean(voucher.VOUCHERTYPENAME),
+            voucherNumber: clean(voucher.VOUCHERNUMBER),
+            narration: clean(voucher.NARRATION),
+            partyName: clean(
+              voucher.PARTYNAME ||
+              voucher.BASICBASEPARTYNAME ||
+              voucher.PARTYLEDGERNAME
+            ),
+            amount: amount.toFixed(2),
+            guid: clean(voucher.GUID),
+          };
+        })
+        // 🚫 Filter out null or empty records
+        .filter(Boolean);
+
+
+      res.json({ dayBook });
+    });
+  } catch (error) {
+    console.error("Error fetching day book:", error.message);
+    res.status(500).json({ error: "Failed to fetch day book from Tally." });
+  }
+});
+
+app.post("/api/create-purchase", async (req, res) => {
+  const { supplier, date, voucherNo, narration, items } = req.body;
+
+  if (!supplier || !date || !voucherNo || !items?.length) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  // 🧠 Convert date to Tally format: YYYYMMDD
+  const tallyDate = date.replaceAll("-", "");
+
+  // 🏗️ Build XML
+  const xml = `
+  <ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Import Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>Vouchers</REPORTNAME>
+        <STATICVARIABLES>
+          <SVCURRENTCOMPANY>Witty Company
+</SVCURRENTCOMPANY>
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <TALLYMESSAGE>
+        <VOUCHER VCHTYPE="Purchase Order" ACTION="Create">
+          <DATE>20251113</DATE>
+          <PARTYLEDGERNAME>Karan</PARTYLEDGERNAME>
+          <ORDERNO>PO/001/2025</ORDERNO>
+          <ALLINVENTORYENTRIES.LIST>
+            <STOCKITEMNAME>Computer</STOCKITEMNAME>
+            <AMOUNT>1000.00</AMOUNT>
+            <RATE>100.00/PCS</RATE>
+            <ACTUALQTY>10 PCS</ACTUALQTY>
+            <BILLEDQTY>10 PCS</BILLEDQTY>
+          </ALLINVENTORYENTRIES.LIST>
+        </VOUCHER>
+      </TALLYMESSAGE>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>
+  `;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    console.log(response)
+
+    // parse Tally response
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) return res.status(500).json({ error: "Invalid Tally response" });
+
+      const status =
+        result?.ENVELOPE?.BODY?.DATA?.IMPORTRESULT?.CREATED || "0";
+      if (status === "1") {
+        res.json({ success: true, message: "Purchase created successfully in Tally" });
+      } else {
+        console.log("Tally response:", result);
+        res.status(400).json({ error: "Failed to create Purchase in Tally" });
+      }
+    });
+  } catch (error) {
+    console.error("Tally Purchase Error:", error.message);
+    res.status(500).json({ error: "Failed to send data to Tally" });
+  }
+});
+
+app.get("/api/purchase-history", async (req, res) => {
+  // Optional date filter via query
+  const { fromDate, toDate } = req.query;
+
+  // Convert to Tally date format (YYYYMMDD)
+  const tallyFromDate = fromDate ? fromDate.replaceAll("-", "") : "";
+  const tallyToDate = toDate ? toDate.replaceAll("-", "") : "";
+
+  const xml = `
+  <ENVELOPE>
+    <HEADER>
+      <VERSION>1</VERSION>
+      <TALLYREQUEST>Export</TALLYREQUEST>
+      <TYPE>Collection</TYPE>
+      <ID>PurchaseVouchers</ID>
+    </HEADER>
+    <BODY>
+      <DESC>
+        <STATICVARIABLES>
+          ${fromDate && toDate
+      ? `<SVFROMDATE>${tallyFromDate}</SVFROMDATE>
+                 <SVTODATE>${tallyToDate}</SVTODATE>`
+      : ""
+    }
+          <VOUCHERTYPENAME>Purchase</VOUCHERTYPENAME>
+          <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>
+        </STATICVARIABLES>
+        <TDL>
+          <TDLMESSAGE>
+            <COLLECTION NAME="PurchaseVouchers" ISMODIFY="No">
+              <TYPE>Voucher</TYPE>
+              <CHILDOF>$$VchType:Purchase</CHILDOF>
+              <BELONGSTO>Yes</BELONGSTO>
+              <NATIVEMETHOD>DATE</NATIVEMETHOD>
+              <NATIVEMETHOD>VOUCHERNUMBER</NATIVEMETHOD>
+              <NATIVEMETHOD>PARTYLEDGERNAME</NATIVEMETHOD>
+              <NATIVEMETHOD>VOUCHERTYPENAME</NATIVEMETHOD>
+              <NATIVEMETHOD>NARRATION</NATIVEMETHOD>
+              <NATIVEMETHOD>ALLINVENTORYENTRIES.LIST</NATIVEMETHOD>
+            </COLLECTION>
+          </TDLMESSAGE>
+        </TDL>
+      </DESC>
+    </BODY>
+  </ENVELOPE>`;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
+      if (err) {
+        console.error("Parse error:", err);
+        return res.status(500).json({ error: "Failed to parse Tally response" });
+      }
+
+      const vouchers =
+        result?.ENVELOPE?.BODY?.DATA?.COLLECTION?.VOUCHER || [];
+
+      const array = Array.isArray(vouchers) ? vouchers : [vouchers];
+
+      const clean = (val) =>
+        val && typeof val === "object" ? val._ || "" : val || "";
+
+      const formatted = array
+        .filter((v) => clean(v.DATE))
+        .filter((v) => clean(v.VOUCHERTYPENAME) == 'Purchase Order')
+        .map((v) => ({
+          date: clean(v.DATE),
+          type: v?.$?.VCHTYPE,
+          voucherNumber: clean(v.VOUCHERNUMBER),
+          orderNo: clean(v.REFERENCE),
+          challanNo: clean(v.REFERENCE),
+          voucherType: clean(v.VOUCHERTYPENAME),
+          partyName: clean(v.PARTYLEDGERNAME),
+          narration: clean(v.NARRATION),
+          isInvoice: clean(v.ISINVOICE),
+          items: Array.isArray(v["INVENTORYENTRIES.LIST"])
+            ? v["INVENTORYENTRIES.LIST"].map((i) => ({
+              stockItem: clean(i.STOCKITEMNAME),
+              quantity: clean(i.ACTUALQTY),
+              rate: clean(i.RATE),
+              amount: clean(i.AMOUNT),
+              orderNo: clean(i['BATCHALLOCATIONS.LIST'].ORDERNO),
+              godown: clean(i['BATCHALLOCATIONS.LIST'].GODOWNNAME),
+              trackingNo: clean(i['BATCHALLOCATIONS.LIST'].TRACKINGNUMBER),
+            }))
+            : v["INVENTORYENTRIES.LIST"]
+              ? [
+                {
+                  stockItem: clean(v["INVENTORYENTRIES.LIST"].STOCKITEMNAME),
+                  quantity: clean(v["INVENTORYENTRIES.LIST"].ACTUALQTY),
+                  rate: clean(v["INVENTORYENTRIES.LIST"].RATE),
+                  amount: clean(v["INVENTORYENTRIES.LIST"].AMOUNT),
+                },
+              ]
+              : [],
+        }));
+
+      res.json({ purchases: formatted, data: result?.ENVELOPE?.BODY?.DATA?.COLLECTION?.VOUCHER });
+    });
+  } catch (error) {
+    console.error("Error fetching purchase history:", error.message);
+    res.status(500).json({ error: "Failed to fetch purchase history from Tally" });
+  }
+});
+
+app.get("/api/profit-loss", async (req, res) => {
+  const { fromDate, toDate } = req.query;
+
+  const from = fromDate || "20240401";
+  const to = toDate || "20250331";
+
+  const xml = `
+  <ENVELOPE>
+    <HEADER>
+      <VERSION>1</VERSION>
+      <TALLYREQUEST>EXPORT</TALLYREQUEST>
+      <TYPE>DATA</TYPE>
+      <ID>ProfitAndLoss</ID>
+    </HEADER>
+    <BODY>
+      <DESC>
+        <STATICVARIABLES>
+          <SVFROMDATE>${from}</SVFROMDATE>
+          <SVTODATE>${to}</SVTODATE>
+          <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>
+        </STATICVARIABLES>
+      </DESC>
+    </BODY>
+  </ENVELOPE>`;
+
+  try {
+    const response = await axios.post(TALLY_URL, xml, {
+      headers: { "Content-Type": "application/xml" },
+    });
+
+    const xmlResponse = response.data;
+
+    console.log(xmlResponse)
+
+    xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
+      if (err) return res.status(500).json({ error: "XML parsing failed" });
+
+      const names = result?.ENVELOPE?.DSPACCNAME;
+      const amts = result?.ENVELOPE?.PLAMT;
+
+      if (!names || !amts) return res.json({ profitLoss: [] });
+
+      const nameArr = Array.isArray(names) ? names : [names];
+      const amtArr = Array.isArray(amts) ? amts : [amts];
+
+      const profitLoss = nameArr.map((n, i) => ({
+        account: n?.DSPDISPNAME || "",
+        subAmount: amtArr[i]?.PLSUBAMT || "",
+        mainAmount: amtArr[i]?.BSMAINAMT || "",
+      }));
+
+      // Calculate totals
+      const total = profitLoss.reduce(
+        (acc, r) => acc + (parseFloat(r.subAmount || r.mainAmount || 0) || 0),
+        0
+      );
+
+      res.json({
+        fromDate: from,
+        toDate: to,
+        total,
+        profitLoss,
+      });
+    });
+  } catch (err) {
+    console.error("Error fetching P&L:", err.message);
+    res.status(500).json({ error: "Failed to fetch P&L from Tally" });
   }
 });
 

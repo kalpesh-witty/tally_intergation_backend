@@ -215,7 +215,7 @@ app.get('/api/stock-items', async (req, res) => {
                 <TDLMESSAGE>
                     <COLLECTION NAME="All Stock Items Detailed">
                         <TYPE>StockItem</TYPE>
-                        <FETCH>*</FETCH>
+                        <FETCH>*, ClosingBalance, ClosingValue</FETCH>
                     </COLLECTION>
                 </TDLMESSAGE>
             </TDL>
@@ -227,8 +227,6 @@ app.get('/api/stock-items', async (req, res) => {
     const response = await axios.post(TALLY_URL, xml, {
       headers: { "Content-Type": "application/xml" },
     });
-
-    console.log(response.data)
 
     xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
       if (err) return res.status(500).json({ error: "Failed to parse XML" });

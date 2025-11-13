@@ -1299,9 +1299,6 @@ app.post("/api/create-stock-group", async (req, res) => {
       headers: { "Content-Type": "application/xml" },
     });
 
-    // Log raw Tally response
-    console.log("Tally Response:", response.data);
-
     // Simple check — Tally usually sends <LINEERROR> or <CREATED>
     if (response.data.includes("<LINEERROR>")) {
       const match = response.data.match(/<LINEERROR>(.*?)<\/LINEERROR>/);
@@ -2227,8 +2224,6 @@ app.post("/api/create-purchase", async (req, res) => {
       headers: { "Content-Type": "application/xml" },
     });
 
-    console.log(response)
-
     // parse Tally response
     xml2js.parseString(response.data, { explicitArray: false }, (err, result) => {
       if (err) return res.status(500).json({ error: "Invalid Tally response" });
@@ -2388,8 +2383,6 @@ app.get("/api/profit-loss", async (req, res) => {
 
     const xmlResponse = response.data;
 
-    console.log(xmlResponse)
-
     xml2js.parseString(xmlResponse, { explicitArray: false }, (err, result) => {
       if (err) return res.status(500).json({ error: "XML parsing failed" });
 
@@ -2426,4 +2419,4 @@ app.get("/api/profit-loss", async (req, res) => {
   }
 });
 
-app.listen(5000, () => console.log('...Server running on port ::5000🚀'));
+app.listen(5000, () => console.log('Server running on port ::5000🚀'));
